@@ -5,9 +5,10 @@
 const COLS = 30;
 const ROWS = 17;
 const YOU = { x: 21, y: 4 };
-// Jobs on the map, as column and row. All sit right of column 15, so none is
-// under the intro text.
-const JOBS = new Set(["17,1", "25,2", "23,7", "18,7", "26,5", "16,4", "27,9", "20,10", "24,0", "28,3"]);
+// Jobs on the map, as column and row. Colored tiles fail contrast under the
+// gray intro text. In rows 0 to 6, where the intro sits, every job is in
+// column 19 or higher, which stays right of the intro from 1200px wide up.
+const JOBS = new Set(["19,1", "25,2", "23,7", "18,7", "26,5", "19,6", "27,9", "20,10", "24,0", "28,3"]);
 
 function MapTiles() {
   const tiles = [];
