@@ -1,5 +1,9 @@
 # Job Finder
 
+[![Checks](https://github.com/Bryant-Cook/Job-Finder/actions/workflows/checks.yml/badge.svg)](https://github.com/Bryant-Cook/Job-Finder/actions/workflows/checks.yml)
+
+![Job Finder with a remote search for front-end and React jobs filled in](docs/screenshot.png)
+
 A job search over companies' own public job boards at https://jobs.morningreadout.com. Anyone can use it. Each browser keeps its own search, saved jobs, and applications, and nobody signs in.
 
 ## What it does
