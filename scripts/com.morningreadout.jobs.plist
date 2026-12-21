@@ -15,7 +15,7 @@
     <string>scripts/build-index.ts</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>/Users/bryantcook/Documents/GitHub/job-finder</string>
+  <string>/Users/bryantcook/Documents/GitHub/Job-Finder</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>
