@@ -1,0 +1,241 @@
+// src/styles/partials/_form.scss
+@use 'variables' as *;
+
+.form {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 46rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+
+  label {
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--muted);
+    font-size: $step--1;
+    max-width: $measure;
+  }
+
+  &__error {
+    color: var(--error);
+    font-weight: 600;
+  }
+
+}
+
+input[type='url'],
+input[type='text'],
+input[type='email'],
+input[type='password'],
+select,
+textarea {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--muted);
+  border-radius: $radius;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+
+  &[aria-invalid='true'] {
+    border-color: var(--error);
+    box-shadow: inset 0 -2px 0 var(--error);
+  }
+}
+
+input[type='url'],
+input[inputmode='url'] {
+  font-family: $font-mono;
+  font-size: $step--1;
+}
+
+textarea {
+  font-family: $font-mono;
+  font-size: $step--1;
+  resize: vertical;
+}
+
+input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: $radius;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+
+  &--primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+
+    // Hover inverts: the fill drops out and the text takes the accent color.
+    &:hover:not(:disabled) {
+      background: transparent;
+      color: var(--accent);
+    }
+  }
+
+  &--secondary {
+    background: transparent;
+    color: var(--text);
+  }
+
+  &--secondary {
+    // Hover inverts, the same as the primary button.
+    &:hover:not(:disabled) {
+      border-color: var(--text);
+      background: var(--text);
+      color: var(--bg);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: $step--1;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.schedule {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: $radius;
+  background: var(--surface);
+
+  &__title {
+    font-size: 1.05rem;
+  }
+
+  label {
+    font-weight: 600;
+    font-size: $step--1;
+  }
+
+  // Every control in the form is the same height, so the row lines up.
+  input,
+  select,
+  .button {
+    box-sizing: border-box;
+    height: 2.875rem;
+    min-height: 0;
+    margin: 0;
+  }
+
+  // A select draws its text from the top padding, while inputs and buttons
+  // center it. No vertical padding and a full-height line centers all three.
+  input,
+  select {
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: calc(2.875rem - 2px);
+  }
+
+  // Labels sit on one line and controls on the next, in a shared grid.
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, auto) auto;
+    gap: 0 1rem;
+    // Top alignment: anything a browser extension adds under a field (like a
+    // password manager's icon) grows that field downward, not the row upward.
+    align-items: start;
+
+    @media (max-width: 44rem) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+  }
+
+  &__field {
+    display: grid;
+    grid-template-rows: auto 2.875rem;
+    align-content: start;
+    gap: 0.3rem;
+  }
+
+  &__field > label,
+  &__spacer {
+    display: block;
+    font-size: $step--1;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 44rem) {
+    &__spacer {
+      display: none;
+    }
+  }
+
+  &__save {
+    white-space: nowrap;
+  }
+}
+
+// A select with its own arrow, so the arrow has room on every browser.
+.select {
+  position: relative;
+  display: block;
+
+  select {
+    width: 100%;
+    padding-right: 2.75rem;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 1rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
+}
+

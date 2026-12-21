@@ -1,0 +1,31 @@
+// wrangler.jsonc
+// One Worker serves the static Next.js export (out/) and the /api/* routes.
+// Build with `npm run build`, run locally with `npm run preview`, deploy with `npm run deploy`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "job-finder",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    // Every request goes through the Worker first, for the stop links and noindex.
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  // 60 board relays and 60 saves per minute for each visitor.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }],
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "jobs.morningreadout.com", "custom_domain": true }],
+  // The daily job index ("index") and each browser's morning email settings (browser:<id>).
+  "kv_namespaces": [{ "binding": "DATA", "id": "c37f4d2f46004688b195e9821c960f84" }],
+  // Sends digests to confirmed Email Routing addresses. RUNNER_TOKEN and CF_EMAIL_TOKEN are secrets.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    "REPORT_FROM": "reports@morningreadout.com",
+    "CF_ACCOUNT_ID": "524e177155bbd6e0e35113d1025d0eba"
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}

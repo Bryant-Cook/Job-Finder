@@ -1,0 +1,680 @@
+// src/styles/partials/_finder.scss
+// The Job Finder's pieces: the search form, the city picker, the result tabs
+// and company filters, job rows, and the company list. Shared pieces (results
+// head, add form, toggle) match the other Morning Readout tools.
+@use 'variables' as *;
+
+.results {
+  display: grid;
+  gap: 1.5rem;
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+
+    > div:first-child {
+      display: grid;
+      gap: 0.4rem;
+      max-width: $measure;
+    }
+  }
+
+  h2:focus {
+    outline: none;
+  }
+
+  h2:focus-visible {
+    outline: 3px solid var(--accent);
+  }
+}
+
+// Add a company: one row, top-aligned like the email form.
+.add {
+  display: grid;
+  grid-template-columns: minmax(0, 28rem) auto;
+  justify-content: start;
+  gap: 0.3rem 1rem;
+  align-items: start;
+
+  &__field {
+    display: grid;
+    grid-template-rows: auto 2.875rem;
+    gap: 0.3rem;
+
+    > label {
+      font-size: $step--1;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    input,
+    .button {
+      height: 2.875rem;
+      min-height: 0;
+      margin: 0;
+    }
+
+    input {
+      padding-top: 0;
+      padding-bottom: 0;
+      line-height: calc(2.875rem - 2px);
+    }
+  }
+
+  &__hint {
+    grid-column: 1 / -1;
+  }
+
+  // Phones: one column, with the hint under the input and the button last.
+  @media (max-width: 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+
+    &__field {
+      grid-template-rows: none;
+    }
+
+    &__field:has(.schedule__spacer) {
+      order: 1;
+      margin-top: 0.5rem;
+    }
+
+    .schedule__spacer {
+      display: none;
+    }
+  }
+}
+
+// Where: three radio buttons that look like one switch.
+.toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: $radius;
+
+  &__option {
+    position: relative;
+
+    input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      cursor: pointer;
+    }
+
+    span {
+      display: block;
+      min-width: 0;
+      padding: 0.5rem 1rem;
+      border-radius: 2px;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: center;
+    }
+
+    input:checked + span {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    input:hover:not(:checked) + span {
+      color: var(--text);
+      background: var(--raised);
+    }
+
+    input:focus-visible + span {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+}
+
+// The search: a grid of fields, one column on phones.
+.search {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: $radius;
+  background: var(--surface);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+  }
+
+  &__copied {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: $step--1;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &__form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1.25rem 1.5rem;
+    align-items: start;
+  }
+
+  &__field {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > label,
+    > legend,
+    .place > label {
+      font-size: $step--1;
+      font-weight: 600;
+    }
+
+    > legend {
+      margin-bottom: 0.35rem;
+      padding: 0;
+    }
+
+    input[type='text'],
+    select {
+      width: 100%;
+      height: 2.875rem;
+    }
+
+    input[type='text'] {
+      padding-top: 0;
+      padding-bottom: 0;
+      line-height: calc(2.875rem - 2px);
+    }
+
+    &--wide {
+      grid-column: span 2;
+
+      @media (max-width: 34rem) {
+        grid-column: auto;
+      }
+    }
+  }
+
+  // Where and the location share a row on wide screens: two columns each.
+  &__where {
+    grid-column: span 2;
+
+    @media (max-width: 34rem) {
+      grid-column: auto;
+    }
+  }
+
+  &__where .toggle {
+    display: flex;
+    width: 100%;
+
+    .toggle__option {
+      flex: 1;
+      min-width: 0;
+    }
+
+    span {
+      height: 100%;
+      padding-inline: 0.4rem;
+      font-size: $step--1;
+
+      // One line where there is room; phones let the words wrap.
+      @media (min-width: 30rem) {
+        white-space: nowrap;
+      }
+    }
+  }
+
+  &__place {
+    grid-column: span 2;
+
+    @media (max-width: 34rem) {
+      grid-column: auto;
+    }
+  }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(5.5rem, auto);
+    gap: 0.5rem;
+  }
+
+  &__levels {
+    grid-column: 1 / -1;
+  }
+
+  select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: $step--1;
+  cursor: pointer;
+
+  input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
+// Level checkboxes drawn as chips. The checkbox stays real for keyboards and screen readers.
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  position: relative;
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.25rem;
+    padding: 0.3rem 0.85rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-size: $step--1;
+    font-weight: 600;
+  }
+
+  // A check mark joins the color, so the picked state never relies on color alone.
+  input:checked + span {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+
+    &::before {
+      content: '✓';
+    }
+  }
+
+  input:hover:not(:checked) + span {
+    background: var(--raised);
+  }
+
+  input:focus-visible + span {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+// The city picker.
+.place {
+  display: grid;
+  gap: 0.35rem;
+
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+
+    @media (max-width: 26rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__box {
+    position: relative;
+  }
+
+  &__locate {
+    height: 2.875rem;
+    min-height: 0;
+    white-space: nowrap;
+  }
+
+  &__list {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--line-strong);
+    border-radius: $radius;
+    background: var(--raised);
+  }
+
+  &__option {
+    padding: 0.55rem 0.75rem;
+    border-radius: 2px;
+    cursor: pointer;
+
+    &--active,
+    &:hover {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+  }
+}
+
+.results__note {
+  font-size: $step--1;
+}
+
+.results__sort {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  label {
+    font-size: $step--1;
+    font-weight: 600;
+  }
+
+  select {
+    height: 2.875rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: calc(2.875rem - 2px);
+  }
+}
+
+// Matches / Saved / Applied / Hidden.
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+
+  &__tab {
+    margin-bottom: -1px;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &--on {
+      border-bottom-color: var(--accent);
+      color: var(--text);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+  }
+
+  &__count {
+    margin-left: 0.25rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--raised);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// One company at a time.
+.facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.facet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: $step--1;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--line-strong);
+    background: var(--raised);
+  }
+
+  &--on {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    font-weight: 600;
+  }
+
+  &__count {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.results__list--stale {
+  opacity: 0.6;
+  transition: opacity 120ms ease 200ms;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.results__more {
+  justify-self: start;
+}
+
+.empty-note {
+  padding: 1.5rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: $radius;
+  color: var(--muted);
+}
+
+// Job rows.
+.jobs {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1.5rem;
+  align-items: start;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+
+  @media (max-width: 40rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &__body {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  &__title {
+    font-size: $step-0;
+    line-height: 1.35;
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+
+      &:hover {
+        text-decoration-thickness: 2px;
+      }
+    }
+  }
+
+  // Space alone separates the items, so a wrapped line never starts with a divider.
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.1rem;
+    color: var(--muted);
+    font-size: $step--1;
+  }
+
+  &__company {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  &__pay {
+    color: var(--ok);
+    font-weight: 600;
+  }
+
+  &__why {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.15rem 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: 0.1rem 0.5rem;
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+}
+
+.button--small {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  background: transparent;
+  color: var(--text);
+  font-size: $step--1;
+
+  &:hover:not(:disabled) {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--bg);
+  }
+}
+
+// Saved and Applied when on: filled, and the label changes too, so color is not the only sign.
+.button--on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: transparent;
+    color: var(--accent);
+  }
+}
+
+.companies {
+  display: grid;
+  gap: 1rem;
+
+  h3 {
+    font-size: $step-0;
+  }
+
+  &__added {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: $radius;
+    }
+  }
+
+  &__error {
+    color: var(--error);
+  }
+
+  &__all summary {
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &__list {
+    columns: 14rem auto;
+    column-gap: 2rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: $step--1;
+
+    li {
+      padding: 0.15rem 0;
+      break-inside: avoid;
+    }
+  }
+}

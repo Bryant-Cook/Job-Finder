@@ -1,0 +1,78 @@
+// src/styles/partials/_variables.scss
+// A dark instrument panel by default, with a light version. _base.scss maps
+// these to custom properties, and .dark-theme on <body> picks the dark set.
+// Every text color passes WCAG AA on the surface it sits on.
+
+// Dark (the default)
+$dark-bg: #10141a;
+$dark-surface: #171d25;
+$dark-raised: #1c2430;
+$dark-line: #2a3340;
+$dark-line-strong: #4a5666;
+$dark-text: #e8ecf1;
+$dark-muted: #9aa6b4;
+// Violet accent: this tool's own color (pay stays green). 7.5:1 or more on every dark surface.
+$dark-accent: #c3a6ff;
+$dark-accent-ink: #140d22;
+$dark-picked: #231d33;
+$dark-mark-bg: #5c4a00;
+$dark-mark-ink: #ffe9a0;
+$dark-cell-error: #e8673f;
+$dark-cell-error-ink: #1a0b05;
+$dark-cell-warning: #5a3d1a;
+$dark-cell-warning-ink: #ffd9a8;
+$dark-cell-notice: #1f3550;
+$dark-cell-notice-ink: #b9d4f5;
+$dark-error: #ff9b7a;
+$dark-warning: #ffcf7a;
+$dark-notice: #9cc7ff;
+$dark-ok: #9fe0b4;
+
+// Light
+$light-bg: #f4f6f8;
+$light-surface: #ffffff;
+$light-raised: #eef1f5;
+$light-line: #d8dee6;
+$light-line-strong: #8a95a3;
+$light-text: #17212b;
+$light-muted: #55606d;
+// 5.7:1 or more on every light surface, and with white text on it.
+$light-accent: #6b3fc4;
+$light-accent-ink: #ffffff;
+$light-picked: #f1ebfd;
+$light-mark-bg: #ffe680;
+$light-mark-ink: #17212b;
+$light-cell-error: #b83d1a;
+$light-cell-error-ink: #ffffff;
+$light-cell-warning: #f6d2a8;
+$light-cell-warning-ink: #4a2a00;
+$light-cell-notice: #d3e2f6;
+$light-cell-notice-ink: #17365f;
+$light-error: #b3261e;
+$light-warning: #8a5300;
+$light-notice: #1f56c4;
+$light-ok: #1d6b3a;
+
+// Type: IBM Plex, with the condensed cut for the grid's column headings and
+// the mono cut for URLs and quoted page text.
+$font-sans: 'Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+$font-condensed: 'Plex Condensed', 'Arial Narrow', $font-sans;
+$font-mono: 'Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+$step--1: 0.875rem;
+$step-0: 1rem;
+$step-1: 1.25rem;
+$step-2: 1.75rem;
+$step-3: clamp(2rem, 1.4rem + 2.4vw, 2.6rem);
+
+// Layout
+$page: 76rem;
+$measure: 42rem;
+$radius: 4px;
+$bp-md: 48rem;
+$bp-lg: 64rem;
+
+// Tile layer: a map grid around your location.
+$light-tile-dim: #e9e1f8;
+$light-tile-hi: #2a1857;
+$dark-tile-dim: #241d38;
+$dark-tile-hi: #f1e8ff;

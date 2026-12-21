@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Job Finder morning run: builds the job index and sends new matches. Install: cp to ~/Library/LaunchAgents/, then
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.morningreadout.jobs.plist
+     If the Mac is asleep at 5:30, launchd runs it when the Mac wakes.
+     It starts node and tsx directly: npx can wait forever on a prompt under launchd. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.morningreadout.jobs</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>node_modules/tsx/dist/cli.mjs</string>
+    <string>scripts/build-index.ts</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/bryantcook/Documents/GitHub/job-finder</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>5</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>StandardInPath</key>
+  <string>/dev/null</string>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>/Users/bryantcook/Library/Logs/morning-readout-jobs.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/bryantcook/Library/Logs/morning-readout-jobs.log</string>
+</dict>
+</plist>
