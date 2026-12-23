@@ -10,7 +10,7 @@ import JobList from "./JobList";
 import SearchForm from "./SearchForm";
 import { getIndex, getMe, hasSavedPrefs, loadBoard, loadBoards, loadGeocoder, loadMarks, loadPrefs, saveBoards, saveMarks, savePrefs, searchHimalayas, searchJooble, syncDigest, type DigestView, type JoobleResult, type Marks } from "@/lib/client";
 import { readSharedSearch } from "@/lib/share";
-import { joobleKey, joobleQueries } from "@/lib/jooble";
+import { copyFinder, joobleKey, joobleQueries } from "@/lib/jooble";
 import { cityLabel } from "@/lib/places";
 import { himalayasQueries } from "@/lib/remote-boards";
 import { rank, type Ranked } from "@/lib/rank";
@@ -23,8 +23,6 @@ const PAGE = 50;
 const asRanked = (jobs: Job[]): Ranked[] => jobs.map((job) => ({ job, score: 0, reasons: [], distance: null, remoteMatch: false }));
 const payOf = (r: Ranked) => r.job.salary?.max ?? -1;
 const newest = (a: Ranked, b: Ranked) => (Date.parse(b.job.posted ?? "") || 0) - (Date.parse(a.job.posted ?? "") || 0);
-
-const openingKey = (j: Job) => `${j.title}|${j.company}`.toLowerCase().replace(/[^a-z0-9|]+/g, "");
 
 export default function Finder() {
   const [index, setIndex] = useState<JobIndex | null>(null);
@@ -134,14 +132,14 @@ export default function Finder() {
   const joobleStatus: JoobleResult["status"] | "searching" | null = !queryKey ? null : joobleNow ? joobleNow.status : "searching";
 
   // Normalized title and company of every index job, so a Jooble copy of the same opening is dropped.
-  const indexOpenings = useMemo(() => new Set((index?.jobs ?? []).map(openingKey)), [index]);
+  const isIndexCopy = useMemo(() => copyFinder(index?.jobs ?? []), [index]);
   const allJobs = useMemo(() => {
     const extra = Object.values(extraJobs).flatMap((x) => x?.jobs ?? []);
-    const fromJooble = (joobleNow?.jobs ?? []).filter((j) => !indexOpenings.has(openingKey(j)));
+    const fromJooble = (joobleNow?.jobs ?? []).filter((j) => !isIndexCopy(j));
     if (!extra.length && !fromJooble.length) return index?.jobs ?? [];
     const seen = new Set((index?.jobs ?? []).map((j) => j.id));
     return [...(index?.jobs ?? []), ...extra.filter((j) => !seen.has(j.id)), ...fromJooble];
-  }, [index, extraJobs, joobleNow, indexOpenings]);
+  }, [index, extraJobs, joobleNow, isIndexCopy]);
 
   // Ranking 20,000 jobs takes a moment, so typing stays smooth and the list catches up.
   // Jobs marked as applied leave the matches and live in the Applied tab.

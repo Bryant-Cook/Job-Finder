@@ -22,7 +22,7 @@ import { makeGeocoder, parseCities, type Geocoder } from "../src/lib/places";
 import { rank } from "../src/lib/rank";
 import { API, readBoard } from "../src/lib/sources";
 import type { Board, Job, JobIndex, Preferences } from "../src/lib/types";
-import { joobleKey, joobleQueries, readJooble, type JoobleJob } from "../src/lib/jooble";
+import { copyFinder, joobleKey, joobleQueries, readJooble, type JoobleJob } from "../src/lib/jooble";
 import { himalayasQueries, readHimalayas, readRemotive, REMOTIVE_FEED, type HimalayasJob } from "../src/lib/remote-boards";
 import { readUsajobs, USAJOBS_QUERY, USAJOBS_SEARCH, type UsaItem } from "../src/lib/usajobs";
 import { readStateDetail, readStateJob, readStateTable, STATEJOBS_TABLE, statejobsUrl, type StateDetail } from "../src/lib/statejobs";
@@ -353,8 +353,8 @@ async function main() {
           console.error(`Jooble: ${error.message}`);
           return { jobs: [] as JoobleJob[] };
         });
-        const openings = new Set(jobs.map((j) => `${j.title}|${j.company}`.toLowerCase()));
-        extraCache.set(key, readJooble(found.jobs ?? [], geo, browser.prefs.home?.country).filter((j) => !openings.has(`${j.title}|${j.company}`.toLowerCase())));
+        const isCopy = copyFinder(jobs);
+        extraCache.set(key, readJooble(found.jobs ?? [], geo, browser.prefs.home?.country).filter((j) => !isCopy(j)));
       }
       extra.push(...extraCache.get(key)!);
     }

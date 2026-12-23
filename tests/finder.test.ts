@@ -13,7 +13,7 @@ import { DEFAULT_PREFERENCES, type Job } from "@/lib/types";
 import { readUsajobs } from "@/lib/usajobs";
 import { readWorkday, WORKDAY_SITES } from "@/lib/workday";
 import { agencyName, readStateDetail, readStateJob, readStateTable } from "@/lib/statejobs";
-import { joobleQueries, listedPay, readJooble, trimJooble } from "@/lib/jooble";
+import { copyFinder, joobleQueries, listedPay, readJooble, trimJooble } from "@/lib/jooble";
 import { himalayasQueries, readHimalayas, readRemotive, trimHimalayas } from "@/lib/remote-boards";
 
 const geo = makeGeocoder(parseCities(readFileSync("public/places.txt", "utf8")));
@@ -397,5 +397,16 @@ describe("shared search links", () => {
     const { readSharedSearch } = await import("@/lib/share");
     expect(readSharedSearch("#search=%%%")).toBeNull();
     expect(readSharedSearch("")).toBeNull();
+  });
+});
+
+describe("copyFinder", () => {
+  const isCopy = copyFinder([{ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capital One" }]);
+  it("treats a longer legal company name with the same title as a copy", () => {
+    expect(isCopy({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capital One Financial Corp" })).toBe(true);
+  });
+  it("keeps other titles and other companies", () => {
+    expect(isCopy({ title: "Full-stack Engineer 4", company: "Capital One Financial Corp" })).toBe(false);
+    expect(isCopy({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capitol Federal" })).toBe(false);
   });
 });

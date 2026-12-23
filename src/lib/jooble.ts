@@ -14,6 +14,27 @@ import type { JoobleJob, JoobleQuery } from "./jooble-api";
 
 export { joobleKey, trimJooble, type JoobleJob, type JoobleQuery } from "./jooble-api";
 
+/**
+ * Finds Jooble copies of jobs the page already has. Two listings are the same
+ * opening when the titles match and one company name starts with the other:
+ * job sites often use the full legal name, like "Capital One Financial Corp"
+ * for "Capital One".
+ */
+export function copyFinder(jobs: Pick<Job, "title" | "company">[]): (job: Pick<Job, "title" | "company">) => boolean {
+  const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const byTitle = new Map<string, string[]>();
+  for (const j of jobs) {
+    const title = squash(j.title);
+    byTitle.set(title, [...(byTitle.get(title) ?? []), squash(j.company)]);
+  }
+  return (job) => {
+    const company = squash(job.company);
+    return (byTitle.get(squash(job.title)) ?? []).some(
+      (other) => other === company || (Math.min(other.length, company.length) >= 4 && (other.startsWith(company) || company.startsWith(other))),
+    );
+  };
+}
+
 const MAX_TERMS = 3;
 // Jooble's own radius steps, in kilometers.
 const RADIUS_STEPS = [0, 4, 8, 16, 26, 40, 80];
