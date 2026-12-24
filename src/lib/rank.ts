@@ -173,10 +173,17 @@ export function rank(jobs: Job[], prefs: Preferences, options: RankOptions = {})
 }
 
 /**
- * A web search for a job's original posting. Jooble's own pages sometimes block
- * visitors, so its jobs also get this way to find the employer's listing.
+ * A web search for a job's original posting. Jooble's own pages sit behind a
+ * Cloudflare challenge that blocks visitors (HTTP 403), so Jooble listings link
+ * directly here to find the employer's posting.
  */
 export function originalSearchUrl(job: Pick<Job, "title" | "company" | "places">): string {
-  const place = job.places[0]?.label ?? "";
+  const rawPlace = job.places[0]?.label ?? "";
+  const place = /^(united states|usa|us|remote|worldwide|anywhere)$/i.test(rawPlace.trim()) ? "" : rawPlace;
   return `https://www.google.com/search?${new URLSearchParams({ q: `"${job.title}" "${job.company}" ${place}`.trim() })}`;
+}
+
+/** The link to open for a job: Jooble pages block visitors, so Jooble jobs open a web search for the original posting. */
+export function jobOpenUrl(job: Pick<Job, "source" | "url" | "title" | "company" | "places">): string {
+  return job.source === "jooble" ? originalSearchUrl(job) : job.url;
 }

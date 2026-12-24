@@ -3,7 +3,7 @@
 // inline styles and tables: the one place inline styles are allowed. Colors match
 // the app's dark theme.
 
-import { originalSearchUrl, type Ranked } from "./rank";
+import { jobOpenUrl, type Ranked } from "./rank";
 import { formatSalary } from "./salary";
 
 export const APP_URL = "https://jobs.morningreadout.com/";
@@ -29,11 +29,12 @@ export function buildDigest(matches: Ranked[], total: number, frequency: "daily"
       const job = r.job;
       const meta = [job.company, where(r), job.salary ? formatSalary(job.salary) : "", job.contract ? "Contract, part-time, or temporary" : ""].filter(Boolean).join(" · ");
       const why = r.reasons.filter((x) => !x.startsWith("Remote") && !/^[$€£]/.test(x)).slice(0, 3).join("; ");
+      const href = jobOpenUrl(job);
       return `<tr><td style="padding:14px 0;border-bottom:1px solid ${C.line}">
-<a href="${esc(job.url)}" style="${font};font-size:16px;font-weight:600;color:${C.accent};text-decoration:underline">${esc(job.title)}</a>
+<a href="${esc(href)}" style="${font};font-size:16px;font-weight:600;color:${C.accent};text-decoration:underline">${esc(job.title)}</a>
 <p style="margin:4px 0 0;${font};font-size:14px;color:${C.text}">${esc(meta)}</p>
 ${why ? `<p style="margin:4px 0 0;${font};font-size:13px;color:${C.muted}">${esc(why)}</p>` : ""}
-${job.source === "jooble" ? `<p style="margin:4px 0 0;${font};font-size:13px"><a href="${esc(originalSearchUrl(job))}" style="color:${C.accent};text-decoration:underline">Find the original posting</a></p>` : ""}
+${job.source === "jooble" ? `<p style="margin:4px 0 0;${font};font-size:12px;color:${C.muted}">Found through Jooble · opens a search for the original posting</p>` : ""}
 </td></tr>`;
     })
     .join("");
@@ -54,7 +55,7 @@ ${more}
   const text = [
     `Morning Readout: jobs, ${day}`,
     "",
-    ...matches.map((r) => `${r.job.title}\n${[r.job.company, where(r), r.job.salary ? formatSalary(r.job.salary) : ""].filter(Boolean).join(", ")}\n${r.job.url}\n${r.job.source === "jooble" ? `Find the original posting: ${originalSearchUrl(r.job)}\n` : ""}`),
+    ...matches.map((r) => `${r.job.title}\n${[r.job.company, where(r), r.job.salary ? formatSalary(r.job.salary) : ""].filter(Boolean).join(", ")}\n${jobOpenUrl(r.job)}\n`),
     total > matches.length ? `${total - matches.length} more match your search: ${APP_URL}` : APP_URL,
     "",
     `Stop these emails: ${stopUrl}`,

@@ -5,7 +5,8 @@ import { isContract } from "@/lib/employment";
 import { levelOf } from "@/lib/level";
 import { countryCode, homeRegion, makeGeocoder, parseCities, readPlaces, remoteCountriesOf, splitLocations } from "@/lib/places";
 import { cleanPreferences } from "@/lib/prefs";
-import { ago, rank, titleHas } from "@/lib/rank";
+import { ago, jobOpenUrl, originalSearchUrl, rank, titleHas } from "@/lib/rank";
+import { buildDigest } from "@/lib/email";
 import { ashbySalary, findSalary, formatSalary } from "@/lib/salary";
 import { findSkills, readSkillWords } from "@/lib/skills";
 import { parseBoard, readBoard } from "@/lib/sources";
@@ -13,7 +14,7 @@ import { DEFAULT_PREFERENCES, type Job } from "@/lib/types";
 import { readUsajobs } from "@/lib/usajobs";
 import { readWorkday, WORKDAY_SITES } from "@/lib/workday";
 import { agencyName, readStateDetail, readStateJob, readStateTable } from "@/lib/statejobs";
-import { copyFinder, joobleQueries, listedPay, readJooble, trimJooble } from "@/lib/jooble";
+import { copyFinder, dedupeByCopy, joobleQueries, listedPay, readJooble, readSentSignatures, sentSignature, trimJooble } from "@/lib/jooble";
 import { himalayasQueries, readHimalayas, readRemotive, trimHimalayas } from "@/lib/remote-boards";
 
 const geo = makeGeocoder(parseCities(readFileSync("public/places.txt", "utf8")));
@@ -408,5 +409,53 @@ describe("copyFinder", () => {
   it("keeps other titles and other companies", () => {
     expect(isCopy({ title: "Full-stack Engineer 4", company: "Capital One Financial Corp" })).toBe(false);
     expect(isCopy({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capitol Federal" })).toBe(false);
+  });
+  it("matches previously sent jobs via stored title+company signatures even when Jooble rotates IDs", () => {
+    const sent = [
+      "workday:capitalone:Front-end-Engineer-5-SEO---Shopping--Remote-eligible-_R1002794-1",
+      sentSignature({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capital One" }),
+    ];
+    const wasSent = copyFinder(readSentSignatures(sent));
+    expect(wasSent({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capital One" })).toBe(true);
+    expect(wasSent({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capital One Financial Corp" })).toBe(true);
+    expect(wasSent({ title: "Senior Frontend Engineer", company: "Capital One" })).toBe(false);
+  });
+  it("deduplicates copies within a single list", () => {
+    const items = [
+      { id: "jooble:1", title: "Front-end Engineer 5 SEO", company: "Capital One" },
+      { id: "jooble:2", title: "Front-end Engineer 5 SEO", company: "Capital One Financial Corp" },
+      { id: "jooble:3", title: "UI Engineer", company: "Capital One" },
+    ];
+    expect(dedupeByCopy(items, (x) => x).map((x) => x.id)).toEqual(["jooble:1", "jooble:3"]);
+  });
+});
+
+describe("Jooble link handling", () => {
+  const joobleJob: Job = {
+    id: "jooble:8637239360193511900",
+    source: "jooble",
+    board: "jooble",
+    company: "Capital One",
+    title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)",
+    url: "https://jooble.org/jdp/8637239360193511900",
+    places: [{ label: "United States" }],
+    workplace: "remote",
+    remoteCountries: ["US"],
+    skills: ["seo"],
+  };
+  it("opens a web search for the original posting instead of Jooble's blocked link", () => {
+    const url = jobOpenUrl(joobleJob);
+    expect(url).toContain("https://www.google.com/search?");
+    expect(url).not.toContain("jooble.org");
+    expect(decodeURIComponent(url)).not.toContain("United States");
+    expect(originalSearchUrl({ ...joobleJob, places: [{ label: "Syracuse, NY" }] })).toContain("Syracuse");
+    expect(jobOpenUrl({ ...joobleJob, source: "greenhouse", url: "https://boards.greenhouse.io/acme/jobs/1" })).toBe("https://boards.greenhouse.io/acme/jobs/1");
+  });
+  it("does not put broken jooble.org links in the morning digest email", () => {
+    const digest = buildDigest([{ job: joobleJob, score: 50, reasons: ["Title matches “front end engineer”"], distance: null, remoteMatch: true }], 1, "daily", "https://jobs.morningreadout.com/stop");
+    expect(digest.html).not.toContain("jooble.org");
+    expect(digest.text).not.toContain("jooble.org");
+    expect(digest.html).toContain("https://www.google.com/search?");
+    expect(digest.text).toContain("https://www.google.com/search?");
   });
 });

@@ -4,7 +4,7 @@
 "use client";
 
 import { levelLabel } from "@/lib/level";
-import { ago, originalSearchUrl, type Ranked } from "@/lib/rank";
+import { ago, jobOpenUrl, type Ranked } from "@/lib/rank";
 import { formatSalary } from "@/lib/salary";
 import type { Job } from "@/lib/types";
 
@@ -47,11 +47,11 @@ export default function JobList({ items, saved, applied, hidden, onSave, onAppli
           <li key={job.id} className="job">
             <article className="job__body" aria-labelledby={`t-${job.id}`}>
               <h3 className="job__title" id={`t-${job.id}`}>
-                {/* No "noreferrer": Jooble blocks clicks that do not say where they came from.
-                    The browser sends only this site's address, never the search. */}
-                <a href={job.url} target="_blank" rel="noopener">
+                <a href={jobOpenUrl(job)} target="_blank" rel="noopener noreferrer">
                   {job.title}
-                  <span className="visually-hidden"> at {job.company} (opens the posting in a new tab)</span>
+                  <span className="visually-hidden">
+                    {" "}at {job.company} ({job.source === "jooble" ? "searches for the original posting in a new tab" : "opens the posting in a new tab"})
+                  </span>
                 </a>
               </h3>
               <p className="job__meta">
@@ -63,14 +63,6 @@ export default function JobList({ items, saved, applied, hidden, onSave, onAppli
                 {job.contract && <span>Contract, part-time, or temporary</span>}
                 {when && <span>{when}</span>}
                 {FOUND_ON[job.source] && <span>{FOUND_ON[job.source]}</span>}
-                {job.source === "jooble" && (
-                  <span>
-                    <a href={originalSearchUrl(job)} target="_blank" rel="noopener noreferrer">
-                      Find the original posting
-                      <span className="visually-hidden"> for {job.title} at {job.company} (opens a web search in a new tab)</span>
-                    </a>
-                  </span>
-                )}
               </p>
               {reasons.length > 0 && (
                 <ul className="job__why" aria-label="Why it matched">

@@ -10,7 +10,7 @@ import JobList from "./JobList";
 import SearchForm from "./SearchForm";
 import { getIndex, getMe, hasSavedPrefs, loadBoard, loadBoards, loadGeocoder, loadMarks, loadPrefs, saveBoards, saveMarks, savePrefs, searchHimalayas, searchJooble, syncDigest, type DigestView, type JoobleResult, type Marks } from "@/lib/client";
 import { readSharedSearch } from "@/lib/share";
-import { copyFinder, joobleKey, joobleQueries } from "@/lib/jooble";
+import { copyFinder, dedupeByCopy, joobleKey, joobleQueries } from "@/lib/jooble";
 import { cityLabel } from "@/lib/places";
 import { himalayasQueries } from "@/lib/remote-boards";
 import { rank, type Ranked } from "@/lib/rank";
@@ -135,7 +135,10 @@ export default function Finder() {
   const isIndexCopy = useMemo(() => copyFinder(index?.jobs ?? []), [index]);
   const allJobs = useMemo(() => {
     const extra = Object.values(extraJobs).flatMap((x) => x?.jobs ?? []);
-    const fromJooble = (joobleNow?.jobs ?? []).filter((j) => !isIndexCopy(j));
+    const fromJooble = dedupeByCopy(
+      (joobleNow?.jobs ?? []).filter((j) => !isIndexCopy(j)),
+      (j) => j,
+    );
     if (!extra.length && !fromJooble.length) return index?.jobs ?? [];
     const seen = new Set((index?.jobs ?? []).map((j) => j.id));
     return [...(index?.jobs ?? []), ...extra.filter((j) => !seen.has(j.id)), ...fromJooble];

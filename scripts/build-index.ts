@@ -22,7 +22,7 @@ import { makeGeocoder, parseCities, type Geocoder } from "../src/lib/places";
 import { rank } from "../src/lib/rank";
 import { API, readBoard } from "../src/lib/sources";
 import type { Board, Job, JobIndex, Preferences } from "../src/lib/types";
-import { copyFinder, joobleKey, joobleQueries, readJooble, type JoobleJob } from "../src/lib/jooble";
+import { copyFinder, dedupeByCopy, joobleKey, joobleQueries, readJooble, readSentSignatures, sentSignature, type JoobleJob } from "../src/lib/jooble";
 import { himalayasQueries, readHimalayas, readRemotive, REMOTIVE_FEED, type HimalayasJob } from "../src/lib/remote-boards";
 import { readUsajobs, USAJOBS_QUERY, USAJOBS_SEARCH, type UsaItem } from "../src/lib/usajobs";
 import { readStateDetail, readStateJob, readStateTable, STATEJOBS_TABLE, statejobsUrl, type StateDetail } from "../src/lib/statejobs";
@@ -154,18 +154,24 @@ async function fetchUsajobs(geo: Geocoder): Promise<{ jobs: Job[]; error?: strin
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** One Workday API call. Workday answers fast callers with 429, so calls are spaced out and retried after a longer wait. */
+/** One Workday API call. Workday answers fast callers with 429 and occasionally drops connections, so calls are spaced out and retried on 429, 5xx, or network errors. */
 async function workdayCall<T>(url: string, body?: unknown): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     await wait(1200);
-    const res = await fetch(url, {
-      method: body ? "POST" : "GET",
-      headers: { Accept: "application/json", "Accept-Language": "en-US", ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (res.ok) return (await res.json()) as T;
-    if (res.status !== 429 || attempt === 4) throw new Error(`HTTP ${res.status}`);
-    await wait(15_000 * attempt);
+    try {
+      const res = await fetch(url, {
+        method: body ? "POST" : "GET",
+        headers: { Accept: "application/json", "Accept-Language": "en-US", ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (res.ok) return (await res.json()) as T;
+      if ((res.status !== 429 && res.status < 500) || attempt === 4) throw new Error(`HTTP ${res.status}`);
+      await wait((res.status === 429 ? 15_000 : 5_000) * attempt);
+    } catch (error) {
+      if (attempt === 4) throw error;
+      await wait(5_000 * attempt);
+    }
   }
 }
 
@@ -239,11 +245,17 @@ async function fetchWorkday(geo: Geocoder): Promise<{ jobs: Job[]; error?: strin
           if ((page.jobPostings ?? []).length < 20 || offset + 20 >= (page.total ?? 0)) break;
         }
       }
+      let failedDetails = 0;
       for (const path of paths) {
-        const detail = await workdayCall<{ jobPostingInfo?: WorkdayPosting }>(`${workdayApi(site)}${path}`);
-        const job = detail.jobPostingInfo ? readWorkday(site, path, detail.jobPostingInfo, geo) : null;
-        if (job) jobs.push(job);
+        try {
+          const detail = await workdayCall<{ jobPostingInfo?: WorkdayPosting }>(`${workdayApi(site)}${path}`);
+          const job = detail.jobPostingInfo ? readWorkday(site, path, detail.jobPostingInfo, geo) : null;
+          if (job) jobs.push(job);
+        } catch {
+          failedDetails++;
+        }
       }
+      if (failedDetails) errors.push(`${site.company}: ${failedDetails} postings did not load`);
     } catch (error) {
       errors.push(`${site.company}: ${(error as Error).message}`);
     }
@@ -371,7 +383,11 @@ async function main() {
       extra.push(...extraCache.get(key)!);
     }
     const sent = new Set(browser.sent);
-    const fresh = rank([...jobs, ...extra], browser.prefs).filter((r) => !sent.has(r.job.id));
+    const wasSentCopy = copyFinder([...jobs.filter((j) => sent.has(j.id)), ...readSentSignatures(browser.sent)]);
+    const fresh = dedupeByCopy(
+      rank([...jobs, ...extra], browser.prefs).filter((r) => !sent.has(r.job.id) && !wasSentCopy(r.job)),
+      (r) => r.job,
+    );
     if (!fresh.length) {
       console.log(`No new matches for ${browser.digest.email}.`);
       continue;
@@ -386,11 +402,13 @@ async function main() {
     let ok = false;
     for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
       try {
-        // Every match counts as sent, so tomorrow's email lists only jobs that are new by then.
+        // Every match counts as sent (by both ID and title+company signature), so tomorrow's
+        // email lists only jobs that are new by then—even if Jooble rotates IDs or a board fails.
+        const sentIds = fresh.slice(0, 1500).flatMap((m) => [m.job.id, sentSignature(m.job)]);
         const r = await api<{ ok?: boolean; id?: string }>("/api/runner/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ browser: browser.id, ...email, sentIds: fresh.slice(0, 3000).map((m) => m.job.id) }),
+          body: JSON.stringify({ browser: browser.id, ...email, sentIds }),
         });
         ok = !!r.ok;
         if (ok) console.log(`Sent "${email.subject}" to ${browser.digest.email} (${r.id}).`);

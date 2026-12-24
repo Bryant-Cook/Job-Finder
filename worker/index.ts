@@ -323,7 +323,8 @@ async function runnerApi(request: Request, env: Env, url: URL): Promise<Response
         html: body.html,
         text: body.text,
       });
-      record.sent = [...(record.sent ?? []), ...(Array.isArray(body.sentIds) ? body.sentIds.filter((s) => typeof s === "string").slice(0, MAX_SENT) : [])].slice(-MAX_SENT);
+      const incoming = Array.isArray(body.sentIds) ? body.sentIds.filter((s) => typeof s === "string").slice(0, MAX_SENT) : [];
+      record.sent = Array.from(new Set([...(record.sent ?? []), ...incoming])).slice(-MAX_SENT);
       record.lastSent = new Date().toISOString();
       await env.DATA.put(`browser:${body.browser}`, JSON.stringify(record));
       return json({ ok: true, id: result.messageId });
