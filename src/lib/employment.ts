@@ -1,6 +1,6 @@
 // src/lib/employment.ts
 // Reads whether a job is contract or temporary work. Some sites state the job
-// type in a field (Lever, Ashby, Remotive, Himalayas, Jooble, USAJOBS). Others,
+// type in a field (Lever, Ashby, Remotive, Himalayas, USAJOBS). Others,
 // like Greenhouse, say it only in the title or the posting text, so the words
 // are read too. The text rules look for plain statements such as
 // "Employment type: Contract" or "This is a 6-month contract", never the bare

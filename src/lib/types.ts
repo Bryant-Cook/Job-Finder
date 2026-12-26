@@ -2,8 +2,8 @@
 // Shapes shared by the page, the Worker, and the Mac job that builds the index.
 
 export type Source = "greenhouse" | "lever" | "ashby";
-/** Where a job came from: a company board (Greenhouse, Lever, Ashby, or Workday), USAJOBS (US federal jobs), Jooble (a job search engine), StateJobsNY (New York State agencies), or a remote-jobs site. */
-export type JobSource = Source | "usajobs" | "jooble" | "remotive" | "himalayas" | "workday" | "statejobsny";
+/** Where a job came from: a company board (Greenhouse, Lever, Ashby, or Workday), USAJOBS (US federal jobs), StateJobsNY (New York State agencies), or a remote-jobs site. */
+export type JobSource = Source | "usajobs" | "remotive" | "himalayas" | "workday" | "statejobsny";
 export type Workplace = "remote" | "hybrid" | "onsite";
 export type Level = "intern" | "junior" | "mid" | "senior" | "staff" | "principal" | "manager" | "director";
 

@@ -4,7 +4,7 @@
 "use client";
 
 import { levelLabel } from "@/lib/level";
-import { ago, jobOpenUrl, type Ranked } from "@/lib/rank";
+import { ago, type Ranked } from "@/lib/rank";
 import { formatSalary } from "@/lib/salary";
 import type { Job } from "@/lib/types";
 
@@ -20,7 +20,7 @@ interface Props {
 
 // Jobs from job sites say where they were found: Remotive's terms ask for it, and it tells
 // people the link opens that site's page first.
-const FOUND_ON: Partial<Record<Job["source"], string>> = { jooble: "Found through Jooble", remotive: "Found on Remotive", himalayas: "Found on Himalayas", statejobsny: "Found on StateJobsNY" };
+const FOUND_ON: Partial<Record<Job["source"], string>> = { remotive: "Found on Remotive", himalayas: "Found on Himalayas", statejobsny: "Found on StateJobsNY" };
 
 function whereText(r: Ranked): string {
   const job = r.job;
@@ -47,11 +47,9 @@ export default function JobList({ items, saved, applied, hidden, onSave, onAppli
           <li key={job.id} className="job">
             <article className="job__body" aria-labelledby={`t-${job.id}`}>
               <h3 className="job__title" id={`t-${job.id}`}>
-                <a href={jobOpenUrl(job)} target="_blank" rel="noopener noreferrer">
+                <a href={job.url} target="_blank" rel="noopener noreferrer">
                   {job.title}
-                  <span className="visually-hidden">
-                    {" "}at {job.company} ({job.source === "jooble" ? "searches for the original posting in a new tab" : "opens the posting in a new tab"})
-                  </span>
+                  <span className="visually-hidden"> at {job.company} (opens the posting in a new tab)</span>
                 </a>
               </h3>
               <p className="job__meta">

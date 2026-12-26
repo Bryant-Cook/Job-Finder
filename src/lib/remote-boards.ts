@@ -4,12 +4,11 @@
 //   Its terms ask that each job links to Remotive's page and names Remotive.
 // - Himalayas: searched live, one search for each title, through the Worker.
 
-import { listedPay } from "./jooble";
 import { isContract } from "./employment";
 import { levelOf } from "./level";
 import { countryCode, remoteCountriesOf } from "./places";
 import type { HimalayasJob } from "./remote-boards-api";
-import { believable } from "./salary";
+import { believable, listedPay } from "./salary";
 import { findSkills } from "./skills";
 import type { Job, Level, Preferences, Salary } from "./types";
 

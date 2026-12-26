@@ -22,7 +22,7 @@ import { makeGeocoder, parseCities, type Geocoder } from "../src/lib/places";
 import { rank } from "../src/lib/rank";
 import { API, readBoard } from "../src/lib/sources";
 import type { Board, Job, JobIndex, Preferences } from "../src/lib/types";
-import { copyFinder, dedupeByCopy, joobleKey, joobleQueries, readJooble, readSentSignatures, sentSignature, type JoobleJob } from "../src/lib/jooble";
+import { copyFinder, dedupeByCopy, readSentSignatures, sentSignature } from "../src/lib/dedupe";
 import { himalayasQueries, readHimalayas, readRemotive, REMOTIVE_FEED, type HimalayasJob } from "../src/lib/remote-boards";
 import { readUsajobs, USAJOBS_QUERY, USAJOBS_SEARCH, type UsaItem } from "../src/lib/usajobs";
 import { readStateDetail, readStateJob, readStateTable, STATEJOBS_TABLE, statejobsUrl, type StateDetail } from "../src/lib/statejobs";
@@ -357,20 +357,8 @@ async function main() {
       if (!extraCache.has(key)) extraCache.set(key, (await fetchBoard(board, geo)).jobs);
       extra.push(...extraCache.get(key)!);
     }
-    // Jobs from other sites, through the Worker's cached Jooble search. Copies of index jobs are dropped.
-    for (const q of joobleQueries(browser.prefs)) {
-      const key = `jooble:${joobleKey(q)}`;
-      if (!extraCache.has(key)) {
-        const found = await api<{ jobs?: JoobleJob[]; limited?: boolean }>(`/api/search?${new URLSearchParams({ k: q.keywords, l: q.location, r: String(q.radiusKm) })}`).catch((error: Error) => {
-          console.error(`Jooble: ${error.message}`);
-          return { jobs: [] as JoobleJob[] };
-        });
-        const isCopy = copyFinder(jobs);
-        extraCache.set(key, readJooble(found.jobs ?? [], geo, browser.prefs.home?.country).filter((j) => !isCopy(j)));
-      }
-      extra.push(...extraCache.get(key)!);
-    }
-    // Remote jobs from Himalayas, through the Worker's cached search.
+    // Remote jobs from Himalayas, through the Worker's cached search. Copies of index jobs are dropped.
+    const isCopy = copyFinder(jobs);
     for (const x of himalayasQueries(browser.prefs)) {
       const key = `himalayas:${x.q.toLowerCase()}|${x.country}`;
       if (!extraCache.has(key)) {
@@ -378,7 +366,7 @@ async function main() {
           console.error(`Himalayas: ${error.message}`);
           return { jobs: [] as HimalayasJob[] };
         });
-        extraCache.set(key, readHimalayas(found.jobs ?? []));
+        extraCache.set(key, readHimalayas(found.jobs ?? []).filter((j) => !isCopy(j)));
       }
       extra.push(...extraCache.get(key)!);
     }
@@ -403,7 +391,7 @@ async function main() {
     for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
       try {
         // Every match counts as sent (by both ID and title+company signature), so tomorrow's
-        // email lists only jobs that are new by then—even if Jooble rotates IDs or a board fails.
+        // email lists only jobs that are new by then—even if a board fails or a job moves sources.
         const sentIds = fresh.slice(0, 1500).flatMap((m) => [m.job.id, sentSignature(m.job)]);
         const r = await api<{ ok?: boolean; id?: string }>("/api/runner/send", {
           method: "POST",

@@ -8,9 +8,9 @@ import Companies from "./Companies";
 import DigestForm from "./DigestForm";
 import JobList from "./JobList";
 import SearchForm from "./SearchForm";
-import { getIndex, getMe, hasSavedPrefs, loadBoard, loadBoards, loadGeocoder, loadMarks, loadPrefs, saveBoards, saveMarks, savePrefs, searchHimalayas, searchJooble, syncDigest, type DigestView, type JoobleResult, type Marks } from "@/lib/client";
+import { getIndex, getMe, hasSavedPrefs, loadBoard, loadBoards, loadGeocoder, loadMarks, loadPrefs, saveBoards, saveMarks, savePrefs, searchHimalayas, syncDigest, type DigestView, type Marks } from "@/lib/client";
 import { readSharedSearch } from "@/lib/share";
-import { copyFinder, dedupeByCopy, joobleKey, joobleQueries } from "@/lib/jooble";
+import { copyFinder, dedupeByCopy } from "@/lib/dedupe";
 import { cityLabel } from "@/lib/places";
 import { himalayasQueries } from "@/lib/remote-boards";
 import { rank, type Ranked } from "@/lib/rank";
@@ -39,7 +39,7 @@ export default function Finder() {
   const [paging, setPaging] = useState({ key: "", shown: PAGE });
   const [pickedCompany, setCompany] = useState("");
   const [announce, setAnnounce] = useState("");
-  const [jooble, setJooble] = useState<{ key: string; result: JoobleResult } | null>(null);
+  const [remote, setRemote] = useState<{ key: string; jobs: Job[]; status: "ok" | "error" } | null>(null);
   const listTop = useRef<HTMLHeadingElement>(null);
 
   // Load what this browser saved, then the index and the email settings.
@@ -104,45 +104,40 @@ export default function Finder() {
     }
   }, [boards]);
 
-  // Jooble fills in jobs from thousands of other sites: one search for the titles and
-  // place, most of a second after typing stops. The Worker caches it for everyone.
+  // Himalayas searches remote jobs live for the person's titles, most of a second
+  // after typing stops. The Worker caches each search for 12 hours.
   const searchPrefs = useDeferredValue(prefs);
-  const queries = useMemo(() => (ready ? joobleQueries(searchPrefs) : []), [ready, searchPrefs]);
   const remoteQueries = useMemo(() => (ready ? himalayasQueries(searchPrefs) : []), [ready, searchPrefs]);
-  const queryKey = [...queries.map(joobleKey), ...remoteQueries.map((x) => `remote:${x.q}|${x.country}`)].join(" + ");
-  const homeCountry = searchPrefs.home?.country;
+  const queryKey = remoteQueries.map((x) => `${x.q}|${x.country}`).join(" + ");
   useEffect(() => {
-    if (!queries.length) return;
+    if (!remoteQueries.length) return;
     let live = true;
     const key = queryKey;
     const timer = setTimeout(() => {
-      // Jooble for every kind of job, Himalayas for remote ones. One status line covers both.
-      Promise.all([searchJooble(queries, homeCountry), searchHimalayas(remoteQueries)]).then(
-        ([result, remote]) => live && setJooble({ key, result: { ...result, jobs: [...result.jobs, ...remote], status: result.status === "off" && remote.length ? "ok" : result.status } }),
-      );
+      searchHimalayas(remoteQueries).then((result) => live && setRemote({ key, jobs: result.jobs, status: result.error ? "error" : "ok" }));
     }, 900);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-    // queryKey stands for queries: new objects with the same searches must not search again.
+    // queryKey stands for remoteQueries: new objects with the same searches must not search again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryKey, homeCountry]);
-  const joobleNow = jooble && jooble.key === queryKey ? jooble.result : null;
-  const joobleStatus: JoobleResult["status"] | "searching" | null = !queryKey ? null : joobleNow ? joobleNow.status : "searching";
+  }, [queryKey]);
+  const remoteNow = remote && remote.key === queryKey ? remote : null;
+  const remoteStatus: "ok" | "error" | "searching" | null = !queryKey ? null : remoteNow ? remoteNow.status : "searching";
 
-  // Normalized title and company of every index job, so a Jooble copy of the same opening is dropped.
+  // Normalized title and company of every index job, so a Himalayas copy of the same opening is dropped.
   const isIndexCopy = useMemo(() => copyFinder(index?.jobs ?? []), [index]);
   const allJobs = useMemo(() => {
     const extra = Object.values(extraJobs).flatMap((x) => x?.jobs ?? []);
-    const fromJooble = dedupeByCopy(
-      (joobleNow?.jobs ?? []).filter((j) => !isIndexCopy(j)),
+    const fromRemote = dedupeByCopy(
+      (remoteNow?.jobs ?? []).filter((j) => !isIndexCopy(j)),
       (j) => j,
     );
-    if (!extra.length && !fromJooble.length) return index?.jobs ?? [];
+    if (!extra.length && !fromRemote.length) return index?.jobs ?? [];
     const seen = new Set((index?.jobs ?? []).map((j) => j.id));
-    return [...(index?.jobs ?? []), ...extra.filter((j) => !seen.has(j.id)), ...fromJooble];
-  }, [index, extraJobs, joobleNow, isIndexCopy]);
+    return [...(index?.jobs ?? []), ...extra.filter((j) => !seen.has(j.id)), ...fromRemote];
+  }, [index, extraJobs, remoteNow, isIndexCopy]);
 
   // Ranking 20,000 jobs takes a moment, so typing stays smooth and the list catches up.
   // Jobs marked as applied leave the matches and live in the Applied tab.
@@ -219,19 +214,17 @@ export default function Finder() {
     { id: "hidden", label: "Hidden" },
   ];
   const noHome = (prefs.where === "near" || prefs.where === "either") && !prefs.home;
-  const fromJoobleCount = joobleStatus === "ok" || joobleStatus === "limited" ? matches.filter((r) => r.job.source === "jooble" || r.job.source === "himalayas").length : 0;
-  const joobleText =
-    joobleStatus === "searching"
-      ? "Also searching other job sites..."
-      : joobleStatus === "ok"
-        ? fromJoobleCount
-          ? `Includes ${fromJoobleCount.toLocaleString("en-US")} from other job sites, found through Jooble and Himalayas.`
-          : "Other job sites had nothing more for this search."
-        : joobleStatus === "limited"
-          ? "Other job sites are paused until tomorrow: today's searches are used up. Company boards and federal jobs still show."
-          : joobleStatus === "error"
-            ? "Other job sites did not answer. Company boards and federal jobs still show."
-            : "";
+  const fromRemoteCount = remoteStatus === "ok" ? matches.filter((r) => r.job.source === "himalayas").length : 0;
+  const remoteText =
+    remoteStatus === "searching"
+      ? "Also searching Himalayas for remote jobs..."
+      : remoteStatus === "ok"
+        ? fromRemoteCount
+          ? `Includes ${fromRemoteCount.toLocaleString("en-US")} remote ${fromRemoteCount === 1 ? "job" : "jobs"} found on Himalayas.`
+          : ""
+        : remoteStatus === "error"
+          ? "Himalayas did not answer. Company boards and federal jobs still show."
+          : "";
 
   return (
     <>
@@ -254,9 +247,9 @@ export default function Finder() {
                       ? "Hidden jobs stay out of your matches. Show one again to bring it back."
                       : "Kept in this browser, even after the posting closes."}
             </p>
-            {tab === "matches" && (
+            {tab === "matches" && remoteText && (
               <p className="muted results__note" aria-live="polite">
-                {joobleText}
+                {remoteText}
               </p>
             )}
           </div>

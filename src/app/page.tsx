@@ -8,7 +8,7 @@ export default function Home() {
         <h1 id="page-title">Find open jobs straight from the employers.</h1>
         <p className="intro__lede">
           Search thousands of openings by title, skills, distance, remote, and pay. The jobs come from companies&apos; own job boards, from USAJOBS (the US
-          federal job site), from the remote-job sites Remotive and Himalayas, and from thousands of other job sites through Jooble. You apply on each employer&apos;s site. Your search, saved jobs, and applications stay in this browser.
+          federal job site) and StateJobsNY, and from the remote-job sites Remotive and Himalayas. You apply on each employer&apos;s site. Your search, saved jobs, and applications stay in this browser.
         </p>
       </section>
       <Finder />

@@ -5,16 +5,15 @@ import { isContract } from "@/lib/employment";
 import { levelOf } from "@/lib/level";
 import { countryCode, homeRegion, makeGeocoder, parseCities, readPlaces, remoteCountriesOf, splitLocations } from "@/lib/places";
 import { cleanPreferences } from "@/lib/prefs";
-import { ago, jobOpenUrl, originalSearchUrl, rank, titleHas } from "@/lib/rank";
-import { buildDigest } from "@/lib/email";
-import { ashbySalary, findSalary, formatSalary } from "@/lib/salary";
+import { ago, rank, titleHas } from "@/lib/rank";
+import { ashbySalary, findSalary, formatSalary, listedPay } from "@/lib/salary";
 import { findSkills, readSkillWords } from "@/lib/skills";
 import { parseBoard, readBoard } from "@/lib/sources";
 import { DEFAULT_PREFERENCES, type Job } from "@/lib/types";
 import { readUsajobs } from "@/lib/usajobs";
 import { readWorkday, WORKDAY_SITES } from "@/lib/workday";
 import { agencyName, readStateDetail, readStateJob, readStateTable } from "@/lib/statejobs";
-import { copyFinder, dedupeByCopy, joobleQueries, listedPay, readJooble, readSentSignatures, sentSignature, trimJooble } from "@/lib/jooble";
+import { copyFinder, dedupeByCopy, readSentSignatures, sentSignature } from "@/lib/dedupe";
 import { himalayasQueries, readHimalayas, readRemotive, trimHimalayas } from "@/lib/remote-boards";
 
 const geo = makeGeocoder(parseCities(readFileSync("public/places.txt", "utf8")));
@@ -227,21 +226,7 @@ describe("remote jobs limited to a state", () => {
   });
 });
 
-describe("Jooble", () => {
-  it("builds one search for each title, near home or remote", () => {
-    const prefs = cleanPreferences({ ...DEFAULT_PREFERENCES, titles: "teacher aide, behavior technician", home: syracuse, distance: 25 });
-    expect(joobleQueries({ ...prefs, where: "near" })).toEqual([
-      { keywords: "teacher aide", location: "Syracuse, NY", radiusKm: 80 },
-      { keywords: "behavior technician", location: "Syracuse, NY", radiusKm: 80 },
-    ]);
-    // Near or remote adds one country-wide remote search for the first title.
-    expect(joobleQueries({ ...prefs, where: "either" })).toHaveLength(3);
-    expect(joobleQueries({ ...prefs, where: "either" })[2]).toEqual({ keywords: "teacher aide remote", location: "United States", radiusKm: 80 });
-    expect(joobleQueries(cleanPreferences({ ...prefs, where: "remote" }))[0]).toEqual({ keywords: "teacher aide remote", location: "United States", radiusKm: 80 });
-    expect(joobleQueries(cleanPreferences({ ...prefs, home: { ...syracuse, label: "Near Syracuse, NY, US" } }))[0].location).toBe("Syracuse, NY");
-    expect(joobleQueries(cleanPreferences({ ...prefs, where: "near", titles: "a, b, c, d" }))).toHaveLength(3);
-    expect(joobleQueries(cleanPreferences({ ...prefs, titles: "" }))).toEqual([]);
-  });
+describe("listed pay", () => {
   it("reads listed pay and drops numbers that cannot be yearly pay", () => {
     expect(listedPay("$30 - $32 per hour")).toEqual({ min: 62400, max: 66560, currency: "USD", hourly: true });
     expect(listedPay("$116k")).toEqual({ min: 116000, max: 116000, currency: "USD" });
@@ -249,18 +234,6 @@ describe("Jooble", () => {
     expect(listedPay("$85,000 per week")).toBeUndefined();
     expect(listedPay("$2,300 per day")).toEqual({ min: 598000, max: 598000, currency: "USD" });
     expect(listedPay("Competitive")).toBeUndefined();
-  });
-  it("reads jobs, with the town's coordinates and clean text", () => {
-    const [j] = readJooble(
-      [trimJooble({ id: 42, title: "Teacher <b>Aide</b>", location: "Syracuse, NY", snippet: "&nbsp;...Support students in <b>special education</b>...&nbsp;", salary: "$16 per hour", link: "https://jooble.org/away/42", company: "Onondaga Community College", source: "Lensa.com", updated: "2026-12-20T00:00:00.0000000" })],
-      geo,
-      "US",
-    );
-    expect(readJooble([trimJooble({ id: -7491354688653822000, title: "A", link: "https://jooble.org/jdp/-7491354688653822436" })], null)[0].id).toBe("jooble:-7491354688653822436");
-    expect(j).toMatchObject({ id: "jooble:42", source: "jooble", title: "Teacher Aide", company: "Onondaga Community College", workplace: "onsite", salary: { min: 33280, hourly: true }, posted: "2026-12-20T00:00:00Z" });
-    expect(j.places[0]).toMatchObject({ label: "Syracuse, NY", country: "US" });
-    expect(j.places[0].lat).toBeCloseTo(43.05, 1);
-    expect(j.skills).toContain("special education");
   });
 });
 
@@ -410,7 +383,7 @@ describe("copyFinder", () => {
     expect(isCopy({ title: "Full-stack Engineer 4", company: "Capital One Financial Corp" })).toBe(false);
     expect(isCopy({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capitol Federal" })).toBe(false);
   });
-  it("matches previously sent jobs via stored title+company signatures even when Jooble rotates IDs", () => {
+  it("matches previously sent jobs via stored title+company signatures across sources", () => {
     const sent = [
       "workday:capitalone:Front-end-Engineer-5-SEO---Shopping--Remote-eligible-_R1002794-1",
       sentSignature({ title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)", company: "Capital One" }),
@@ -422,40 +395,10 @@ describe("copyFinder", () => {
   });
   it("deduplicates copies within a single list", () => {
     const items = [
-      { id: "jooble:1", title: "Front-end Engineer 5 SEO", company: "Capital One" },
-      { id: "jooble:2", title: "Front-end Engineer 5 SEO", company: "Capital One Financial Corp" },
-      { id: "jooble:3", title: "UI Engineer", company: "Capital One" },
+      { id: "workday:1", title: "Front-end Engineer 5 SEO", company: "Capital One" },
+      { id: "himalayas:2", title: "Front-end Engineer 5 SEO", company: "Capital One Financial Corp" },
+      { id: "workday:3", title: "UI Engineer", company: "Capital One" },
     ];
-    expect(dedupeByCopy(items, (x) => x).map((x) => x.id)).toEqual(["jooble:1", "jooble:3"]);
-  });
-});
-
-describe("Jooble link handling", () => {
-  const joobleJob: Job = {
-    id: "jooble:8637239360193511900",
-    source: "jooble",
-    board: "jooble",
-    company: "Capital One",
-    title: "Front-end Engineer 5 SEO - Shopping (Remote-eligible)",
-    url: "https://jooble.org/jdp/8637239360193511900",
-    places: [{ label: "United States" }],
-    workplace: "remote",
-    remoteCountries: ["US"],
-    skills: ["seo"],
-  };
-  it("opens a web search for the original posting instead of Jooble's blocked link", () => {
-    const url = jobOpenUrl(joobleJob);
-    expect(url).toContain("https://www.google.com/search?");
-    expect(url).not.toContain("jooble.org");
-    expect(decodeURIComponent(url)).not.toContain("United States");
-    expect(originalSearchUrl({ ...joobleJob, places: [{ label: "Syracuse, NY" }] })).toContain("Syracuse");
-    expect(jobOpenUrl({ ...joobleJob, source: "greenhouse", url: "https://boards.greenhouse.io/acme/jobs/1" })).toBe("https://boards.greenhouse.io/acme/jobs/1");
-  });
-  it("does not put broken jooble.org links in the morning digest email", () => {
-    const digest = buildDigest([{ job: joobleJob, score: 50, reasons: ["Title matches “front end engineer”"], distance: null, remoteMatch: true }], 1, "daily", "https://jobs.morningreadout.com/stop");
-    expect(digest.html).not.toContain("jooble.org");
-    expect(digest.text).not.toContain("jooble.org");
-    expect(digest.html).toContain("https://www.google.com/search?");
-    expect(digest.text).toContain("https://www.google.com/search?");
+    expect(dedupeByCopy(items, (x) => x).map((x) => x.id)).toEqual(["workday:1", "workday:3"]);
   });
 });

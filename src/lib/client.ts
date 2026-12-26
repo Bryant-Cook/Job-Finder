@@ -2,7 +2,6 @@
 // The page's calls to the Worker, the lazy city list, and what the page keeps
 // in localStorage. Nothing here runs on the server.
 
-import { readJooble, type JoobleJob, type JoobleQuery } from "./jooble";
 import { readHimalayas, type HimalayasJob } from "./remote-boards";
 import { makeGeocoder, parseCities, type Geocoder } from "./places";
 import { cleanBoards, cleanPreferences } from "./prefs";
@@ -44,33 +43,14 @@ export const saveDigest = (email: string, frequency: "daily" | "weekly", prefs: 
 export const syncDigest = (prefs: Preferences, boards: Board[]) => call<{ digest: DigestView | null }>("/api/digest", { method: "PUT", body: JSON.stringify({ prefs, boards }) });
 export const stopDigest = () => call<{ digest: null }>("/api/digest", { method: "DELETE" });
 
-export interface JoobleResult {
-  jobs: Job[];
-  /** "limited" when today's Jooble searches are used up; "off" when the server has no key. */
-  status: "ok" | "limited" | "off" | "error";
-  error?: string;
-}
-
-/** Jooble searches through the Worker, one per title, read into index jobs. */
-export async function searchJooble(queries: JoobleQuery[], homeCountry?: string): Promise<JoobleResult> {
-  const [bodies, geo] = await Promise.all([
-    Promise.all(queries.map((q) => call<{ jobs: JoobleJob[]; limited?: boolean; unavailable?: boolean }>(`/api/search?${new URLSearchParams({ k: q.keywords, l: q.location, r: String(q.radiusKm) })}`))),
-    loadGeocoder().catch(() => null),
-  ]);
-  if (bodies.some((b) => b.unavailable)) return { jobs: [], status: "off" };
-  const answered = bodies.filter((b) => !b.error && !b.limited);
-  const seen = new Set<string>();
-  const jobs = readJooble(answered.flatMap((b) => b.jobs ?? []), geo, homeCountry).filter((j) => !seen.has(j.id) && seen.add(j.id));
-  if (answered.length) return { jobs, status: "ok" };
-  if (bodies.some((b) => b.limited)) return { jobs: [], status: "limited" };
-  return { jobs: [], status: "error", error: bodies[0]?.error };
-}
-
 /** Himalayas searches through the Worker (remote jobs), one per title. Failures give no jobs. */
-export async function searchHimalayas(queries: Array<{ q: string; country: string }>): Promise<Job[]> {
+export async function searchHimalayas(queries: Array<{ q: string; country: string }>): Promise<{ jobs: Job[]; error?: string }> {
   const bodies = await Promise.all(queries.map((x) => call<{ jobs?: HimalayasJob[] }>(`/api/remote?${new URLSearchParams(x)}`)));
+  const answered = bodies.filter((b) => !b.error);
   const seen = new Set<string>();
-  return readHimalayas(bodies.flatMap((b) => b.jobs ?? [])).filter((j) => !seen.has(j.id) && seen.add(j.id));
+  const jobs = readHimalayas(answered.flatMap((b) => b.jobs ?? [])).filter((j) => !seen.has(j.id) && seen.add(j.id));
+  if (answered.length) return { jobs };
+  return { jobs: [], error: bodies[0]?.error };
 }
 
 let geocoderPromise: Promise<Geocoder> | null = null;

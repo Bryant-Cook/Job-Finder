@@ -10,7 +10,6 @@
 // index is stored and served as a stream, and ranking happens in the browser and on the Mac.
 
 import { cleanBoards, cleanPreferences } from "../src/lib/prefs";
-import { joobleKey, trimJooble, type JoobleQuery } from "../src/lib/jooble-api";
 import { HIMALAYAS_PAGES, HIMALAYAS_SEARCH, trimHimalayas } from "../src/lib/remote-boards-api";
 import { API, SLUG } from "../src/lib/sources";
 import type { Board, Preferences, Source } from "../src/lib/types";
@@ -24,8 +23,6 @@ interface Env {
   CF_EMAIL_TOKEN?: string;
   CF_ACCOUNT_ID?: string;
   LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** Jooble's API key, a secret. Without it, /api/search answers with no jobs. */
-  JOOBLE_KEY?: string;
 }
 
 interface Digest {
@@ -78,41 +75,12 @@ function fromApp(request: Request): boolean {
   return new URL(origin).host === new URL(request.url).host;
 }
 
-// Jooble allows 100 searches a day on the free plan. Stop a little short, and
-// keep each answer 12 hours so people with the same search share one call.
-const JOOBLE_DAILY_CAP = 90;
-const JOOBLE_CACHE_SECONDS = 12 * 60 * 60;
+// Keep each remote search answer for 12 hours so people with the same search share one call.
+const REMOTE_CACHE_SECONDS = 12 * 60 * 60;
 
 async function sha(text: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return [...bytes.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** GET /api/search?k=&l=&r= : one Jooble search, from the cache when it can be. */
-async function joobleSearch(request: Request, env: Env, url: URL): Promise<Response> {
-  const runner = fromRunner(request, env);
-  if (!runner && !fromApp(request)) return json({ error: "This API only answers the Job Finder app." }, 403);
-  const query: JoobleQuery = { keywords: (url.searchParams.get("k") ?? "").slice(0, 200), location: (url.searchParams.get("l") ?? "").slice(0, 100), radiusKm: Number(url.searchParams.get("r")) || 40 };
-  if (!query.keywords.trim()) return json({ error: "Name a job title to search for." }, 400);
-  if (!env.JOOBLE_KEY) return json({ jobs: [], unavailable: true });
-  const cacheKey = `jooble:${await sha(joobleKey(query))}`;
-  const cached = await env.DATA.get(cacheKey, "text");
-  if (cached) return new Response(cached, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, max-age=600" } });
-  if (!runner && (await limited(request, env, "search"))) return json({ jobs: [], error: "Too many searches. Wait a minute and try again." }, 429);
-  const day = new Date().toISOString().slice(0, 10);
-  const used = Number((await env.DATA.get(`jooble-day:${day}`)) ?? "0");
-  if (used >= JOOBLE_DAILY_CAP) return json({ jobs: [], limited: true });
-  await env.DATA.put(`jooble-day:${day}`, String(used + 1), { expirationTtl: 2 * 24 * 60 * 60 });
-  const res = await fetch(`https://jooble.org/api/${env.JOOBLE_KEY}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ keywords: query.keywords, location: query.location, radius: String(query.radiusKm), page: "1", ResultOnPage: "50" }),
-  });
-  if (!res.ok) return json({ jobs: [], error: `Jooble answered HTTP ${res.status}.` }, 502);
-  const body = (await res.json()) as { totalCount?: number; jobs?: Array<Record<string, unknown>> };
-  const out = JSON.stringify({ jobs: (body.jobs ?? []).map(trimJooble), total: body.totalCount ?? 0, searchedAt: new Date().toISOString() });
-  await env.DATA.put(cacheKey, out, { expirationTtl: JOOBLE_CACHE_SECONDS });
-  return new Response(out, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, max-age=600" } });
 }
 
 /** GET /api/remote?q=&country= : one Himalayas search (remote jobs), cached 12 hours. No key needed. */
@@ -134,7 +102,7 @@ async function himalayasSearch(request: Request, env: Env, url: URL): Promise<Re
     ),
   );
   const out = JSON.stringify({ jobs: pages.flatMap((p) => p.jobs ?? []).map(trimHimalayas) });
-  await env.DATA.put(cacheKey, out, { expirationTtl: JOOBLE_CACHE_SECONDS });
+  await env.DATA.put(cacheKey, out, { expirationTtl: REMOTE_CACHE_SECONDS });
   return new Response(out, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, max-age=600" } });
 }
 
@@ -359,7 +327,6 @@ export default {
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (url.pathname === "/api/index" && request.method === "GET") return noIndex(await serveIndex(env));
     if (url.pathname === "/api/board" && request.method === "GET") return noIndex(await relayBoard(request, env, url));
-    if (url.pathname === "/api/search" && request.method === "GET") return noIndex(await joobleSearch(request, env, url));
     if (url.pathname === "/api/remote" && request.method === "GET") return noIndex(await himalayasSearch(request, env, url));
     if (url.pathname.startsWith("/api/runner/")) return noIndex(await runnerApi(request, env, url));
     return noIndex(await browserApi(request, env, url));

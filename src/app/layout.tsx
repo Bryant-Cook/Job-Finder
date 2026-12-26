@@ -65,7 +65,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </main>
         <footer className="container site-footer">
-          <p className="muted">Jobs come from public Greenhouse, Lever, and Ashby job boards, from USAJOBS, from <a href="https://remotive.com/">Remotive</a> and <a href="https://himalayas.app/">Himalayas</a> (remote jobs), and from other job sites through <a href="https://jooble.org/">Jooble</a>. You apply on each employer&apos;s own site: nothing is sent for you. City data from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).</p>
+          <p className="muted">Jobs come from public Greenhouse, Lever, Ashby, and Workday job boards, from USAJOBS and StateJobsNY, and from <a href="https://remotive.com/">Remotive</a> and <a href="https://himalayas.app/">Himalayas</a> (remote jobs). You apply on each employer&apos;s own site: nothing is sent for you. City data from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).</p>
         </footer>
       </body>
     </html>

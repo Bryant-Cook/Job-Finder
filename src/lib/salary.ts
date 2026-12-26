@@ -108,3 +108,27 @@ export function formatSalary(s: Salary): string {
   const range = s.min === s.max ? one(s.min) : `${one(s.min)} – ${one(s.max)}`;
   return sym ? range : `${range} ${s.currency}`;
 }
+
+const PER: Array<[RegExp, number, boolean]> = [
+  [/\b(hour|hr|hourly)\b/i, HOURS_PER_YEAR, true],
+  [/\b(day|daily)\b/i, 260, false],
+  [/\b(week|weekly|wk)\b/i, 52, false],
+  [/\b(month|monthly|mo)\b/i, 12, false],
+];
+
+/**
+ * Short listed pay text, like "$30 - $32 per hour", "$116k", or "$55k - $65k",
+ * as a yearly range. Figures that cannot be real yearly pay are dropped.
+ */
+export function listedPay(text: string): Salary | undefined {
+  const nums = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k)?\b/gi)].map((m) => Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1));
+  if (!nums.length || nums.some((n) => !Number.isFinite(n) || n <= 0)) return undefined;
+  const per = PER.find(([re]) => re.test(text));
+  const factor = per ? per[1] : 1;
+  const min = Math.round(nums[0] * factor);
+  const max = Math.round((nums[1] ?? nums[0]) * factor);
+  const currency = SYMBOLS[text.trim()[0]] ?? "USD";
+  const salary: Salary = per?.[2] ? { min, max, currency, hourly: true } : { min, max, currency };
+  if (max < min || max > 1_000_000 || !believable(salary)) return undefined;
+  return salary;
+}

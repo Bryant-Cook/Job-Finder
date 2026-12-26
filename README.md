@@ -9,14 +9,14 @@ A job search over companies' own public job boards at https://jobs.morningreadou
 ## What it does
 
 - Searches about 30,000 open jobs: 155 companies on Greenhouse, Lever, and Ashby (tech and mental health care employers), plus every USAJOBS federal posting that is open to the public and Remotive's free remote-jobs feed.
-- Searches more job sites live for each person's titles: Jooble (a search engine over thousands of job sites) and Himalayas (remote jobs). The Worker caches each search for 12 hours.
+- Searches Himalayas live for remote jobs matching each person's titles. The Worker caches each search for 12 hours.
 - Filters by job title words, location and distance, remote work (only where it is open to your country), minimum pay, level, and posting age.
 - Ranks by title match, skills, pay above your floor, distance, and how new the posting is. Each job says why it matched.
 - Keeps Saved, Applied, and Hidden lists in the browser.
 - Adds any other company whose careers page is on Greenhouse, Lever, or Ashby.
 - Sends an optional morning email with jobs it has not sent before.
 
-It never applies for you and never reads LinkedIn or Indeed. You apply on each company's own site, or through the job site's page for jobs found on Jooble, Remotive, or Himalayas. Those jobs say where they were found, as Remotive's terms ask.
+It never applies for you and never reads LinkedIn or Indeed. You apply on each company's own site, or through the job site's page for jobs found on Remotive or Himalayas. Those jobs say where they were found, as Remotive's terms ask.
 
 ## How it works
 
@@ -24,7 +24,7 @@ It never applies for you and never reads LinkedIn or Indeed. You apply on each c
 - The page is a static Next.js export. It loads the index once and ranks it in the browser as you type (`src/lib/rank.ts`).
 - A Cloudflare Worker (`worker/index.ts`) serves the page and the index, and keeps each browser's email settings in KV.
 - The Worker also relays boards that people add, because Greenhouse and Lever block browser calls.
-- `GET /api/search` asks Jooble (`src/lib/jooble.ts`), with the key in the Worker secret `JOOBLE_KEY`. The free key allows 100 searches a day, so the Worker stops at 90 and the page says so. `GET /api/remote` asks Himalayas, which needs no key.
+- `GET /api/remote` asks Himalayas for remote jobs, which needs no key.
 - The Worker never parses job data, because the free plan's 10 ms CPU limit is too short.
 - City coordinates come from GeoNames (CC BY 4.0): `public/places.txt` holds cities over 15,000 people for the page, and the Mac downloads the list of towns over 1,000 people.
 
